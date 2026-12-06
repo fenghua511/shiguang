@@ -1,0 +1,61 @@
+# 拾光 · 生日与节日
+
+一个记录家人生日和节日的小工具，单文件网页应用，可直接在浏览器打开，也可以塞进 Android WebView 壳当成 App 用。
+
+没有服务器、没有账号、没有联网请求：所有数据存在本机 `localStorage` 里。
+
+**在线试用**：<https://fenghua511.github.io/shiguang/dist/index.html> —— GitHub Pages 托管，数据同样只存在你自己的浏览器里。
+
+**下载安装（Android）**：[Releases 页下载 `shiguang-2.4.apk`](https://github.com/fenghua511/shiguang/releases/latest)（55 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
+
+## 功能
+
+- **生日**：支持公历和农历，农历生日自动换算成每年对应的公历日期
+- **节日**：内置春节、元宵、清明、端午、中秋、国庆等常用节日，也支持自定义
+- **倒计时**：首页显示最近的一个日子还有几天，列表按距离远近排序
+- **标红提醒**：可以设置提前多少天把日子标红
+- **导入系统日历**：一键生成 `.ics` 文件，导入手机日历后每年都会提醒（这是最可靠的到点提醒方式）
+- **深色 / 浅色**：跟随系统
+- **桌面小部件**：另有 Android 桌面小部件版本，可以一眼看到最近的几个日子（见下）
+
+## 文件结构
+
+```
+src/app.html        主界面（HTML + CSS + JS 全在这一个文件里）
+src/lunarInfo.js    农历 1900-2100 的大小月 / 闰月数据表
+src/lTermInfo.js    二十四节气数据表
+build.mjs           把上面两张表注入 app.html，生成 dist/index.html
+dist/index.html     构建产物，可直接用浏览器打开
+```
+
+## 构建
+
+需要 Node.js 18+：
+
+```bash
+node build.mjs
+```
+
+构建完直接双击 `dist/index.html`，或者用手机浏览器打开即可（推荐 Chrome / Edge，WebView 也支持）。
+
+## 打包成 Android App
+
+本项目的界面就是一个 `assets/index.html`。最省事的做法：
+
+1. 新建一个 Android 工程，放一个 `WebView` 的 `MainActivity`；
+2. 把 `dist/index.html` 拷到 `app/src/main/assets/index.html`；
+3. `webView.loadUrl("file:///android_asset/index.html");` 打开，开启 `setJavaScriptEnabled(true)` 和 `setDomStorageEnabled(true)`。
+
+注意 `setDomStorageEnabled(true)` 必须打开，否则 `localStorage` 不工作、数据存不住。
+
+## 数据与隐私
+
+- 所有生日、节日都存在本机，不上传任何地方
+- 卸载 App 会一起清掉数据，建议定期用「设置 → 导出」备份
+- 导出到系统日历的 `.ics` 可以导入任何日历应用
+- 安装包里**不含任何人的姓名或日期**：仓库里的 APK 是通用版本，打开是空列表，数据只在你手机上添加
+- 桌面小部件只读取本机数据，不会联网，也不会把内容写进任何安装包或仓库
+
+## 许可
+
+[MIT](LICENSE)
