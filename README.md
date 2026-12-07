@@ -6,7 +6,7 @@
 
 **在线试用**：<https://fenghua511.github.io/shiguang/dist/index.html> —— GitHub Pages 托管，数据同样只存在你自己的浏览器里。
 
-**下载安装（Android）**：[Releases 页下载 `shiguang-2.6.apk`](https://github.com/fenghua511/shiguang/releases/latest)（57 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
+**下载安装（Android）**：[Releases 页下载 `shiguang-2.7.apk`](https://github.com/fenghua511/shiguang/releases/latest)（57 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
 
 ## 功能
 
@@ -63,6 +63,8 @@ Android 版带一个 2×2 小组件，一眼看到最近的一个日子和倒计
 - 导出到系统日历的 `.ics` 可以导入任何日历应用
 - 安装包里**不含任何人的姓名或日期**：仓库里的 APK 是通用版本，打开是空列表，数据只在你手机上添加
 - 桌面小部件只读取本机数据，不会联网，也不会把内容写进任何安装包或仓库
+- Android 安装包**不申请任何网络权限**（只剩前台服务两项，用于壳自身的生命周期），也没有短信、通讯录、存储、定位、无障碍权限
+- 杀毒/安全中心可能把它标成「风险应用」，原因是自签名 + 非应用商店渠道（启发式标签如 `Android.Virus.Gray.*`），并非真的扫到恶意代码；介意的话在安全中心里「加入白名单」即可
 
 ## 许可
 
