@@ -6,7 +6,7 @@
 
 **在线试用**：<https://fenghua511.github.io/shiguang/dist/index.html> —— GitHub Pages 托管，数据同样只存在你自己的浏览器里。
 
-**下载安装（Android）**：[Releases 页下载 `shiguang-2.4.apk`](https://github.com/fenghua511/shiguang/releases/latest)（55 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
+**下载安装（Android）**：[Releases 页下载 `shiguang-2.5.apk`](https://github.com/fenghua511/shiguang/releases/latest)（56 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
 
 ## 功能
 
@@ -44,7 +44,7 @@ Android 版带一个 2×2 小组件，一眼看到最近的一个日子和倒计
 
 - 数据来源：App 里添加的生日和节日，打开或保存后自动同步到**本机**，不联网
 - 没有数据时显示「打开拾光添加生日」；安装包里**不含任何姓名或日期**
-- 刷新：每小时一次，安装或开机后立即刷新；如果一直没变，删掉重新添加一次小组件即可
+- 刷新：App 在后台时约 5 分钟自动刷新一次，每天 0 点准时翻页；安装、开机、改尺寸后也会立刻刷新。刚改完数据就回桌面的话，最多等一会儿就会出现
 
 ## 打包成 Android App
 
