@@ -6,7 +6,7 @@
 
 **在线试用**：<https://fenghua511.github.io/shiguang/dist/index.html> —— GitHub Pages 托管，数据同样只存在你自己的浏览器里。
 
-**下载安装（Android）**：[Releases 页下载 `shiguang-2.8.apk`](https://github.com/fenghua511/shiguang/releases/latest)（57 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
+**下载安装（Android）**：[Releases 页下载 `shiguang-2.9.apk`](https://github.com/fenghua511/shiguang/releases/latest)（49 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
 
 ## 功能
 
