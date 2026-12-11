@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 # ---- 工具 ----
 BT="${BUILD_TOOLS:-/usr/lib/android-sdk/build-tools/29.0.3}"
-PLATFORM="${PLATFORM:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
+PLATFORM="${PLATFORM:-/usr/lib/android-sdk/platforms/android-34/android.jar}"
 AAPT2="$BT/aapt2"
 ZIPALIGN="$BT/zipalign"
 APKSIGNER="$BT/apksigner"
@@ -57,8 +57,8 @@ sed -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"$VERSION\"/" \
 
 # ---- 2. 编译 Java 壳 ----
 echo "==> 编译 Java"
-javac -source 8 -target 8 -bootclasspath "$PLATFORM" -cp "$PLATFORM" \
-  -d "$WORK/classes" -Xlint:-options \
+javac --release 8 -cp "$PLATFORM" \
+  -d "$WORK/classes" -nowarn \
   "$ANDROID"/java/com/dsh/shiguang/apps/MainActivity.java \
   "$WORK/gen"/com/dsh/shiguang/apps/R.java
 dalvik-exchange --dex --output="$WORK/classes.dex" "$WORK/classes"
