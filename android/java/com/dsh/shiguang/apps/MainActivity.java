@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        sp = getSharedPreferences("DdSync", MODE_PRIVATE);
+        sp = getSharedPreferences("oa", MODE_PRIVATE);   // 小部件读的是 "oa" 这个文件，不是 "DdSync"（那是日志 TAG）
 
         web = new WebView(this);
         web.setLayoutParams(new ViewGroup.LayoutParams(
@@ -140,13 +140,35 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveAuth(String data, String flag) {
             if (data == null) data = "";
+
+            // 两处都要写：
+            // 1) SharedPreferences("oa").user —— ContentProvider 靠监听它触发刷新
+            // 2) filesDir/dday.txt —— DdWidget.loadData() 优先读这个文件，
+            //    只要它存在就会盖过 SharedPreferences。不写这里，小组件永远是旧内容。
             sp.edit().putString("user", data).putString("oa", flag == null ? "" : flag).apply();
+            writeDdayFile(data);
             // DdWidget 是包内已有的 smali 实现，用反射调用，避免编译期依赖
             try {
                 Class<?> c = Class.forName("com.dsh.shiguang.apps.DdWidget");
                 c.getMethod("refreshAll", android.content.Context.class)
                  .invoke(null, MainActivity.this);
             } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** 把同样的内容落到 filesDir/dday.txt。小部件读文件优先于读偏好。 */
+    private void writeDdayFile(String data) {
+        java.io.FileOutputStream out = null;
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), "dday.txt");
+            out = new java.io.FileOutputStream(f, false);   // 覆盖写，避免残留旧行
+            out.write(data.getBytes("UTF-8"));
+            out.flush();
+        } catch (Throwable ignored) {
+        } finally {
+            if (out != null) {
+                try { out.close(); } catch (Throwable ignored) { }
             }
         }
     }

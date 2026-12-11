@@ -1051,7 +1051,8 @@ function syncWidget(){
         lines.push(ymd+"|"+e.name+"|"+lunarOfDate(d)+"|"+(e.kind==="birth"?"b":"f"));
       }
     });
-    if(lines.length)N.saveAuth(lines.join("\n"),"");
+    // 一定要写，哪怕为空：否则清空数据后小组件还挂着旧内容
+    N.saveAuth(lines.join("\n"),"");
   }catch(err){}
 }
 
