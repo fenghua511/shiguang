@@ -1,9 +1,10 @@
 node_modules/
 *.apk
+!release/*.apk
+*.idsig
 *.keystore
 *.jks
 .DS_Store
 Thumbs.db
 
 # 发布用的安装包要入库（其余 apk 一律忽略）
-!release/*.apk

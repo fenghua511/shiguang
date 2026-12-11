@@ -6,7 +6,7 @@
 
 **在线试用**：<https://fenghua511.github.io/shiguang/dist/index.html> —— GitHub Pages 托管，数据同样只存在你自己的浏览器里。
 
-**下载安装（Android）**：[Releases 页下载 `shiguang-2.8.apk`](https://github.com/fenghua511/shiguang/releases/latest)（57 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
+**下载安装（Android）**：[Releases 页下载 `shiguang-2.9.apk`](https://github.com/fenghua511/shiguang/releases/latest)（49 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
 
 ## 功能
 
@@ -34,6 +34,13 @@ dist/index.html     构建产物，可直接用浏览器打开
 
 ```bash
 node build.mjs
+```
+
+跑测试：
+
+```bash
+node test/run.mjs   # 纯逻辑：农历、事件、ICS、数据校验
+node test/dom.mjs   # 真实 DOM：启动、渲染、XSS、交互（需 jsdom）
 ```
 
 构建完直接双击 `dist/index.html`，或者用手机浏览器打开即可（推荐 Chrome / Edge，WebView 也支持）。
@@ -68,8 +75,33 @@ Android 版带 **两种** 2×2 卡片，在桌面添加时自由选择：
 - 导出到系统日历的 `.ics` 可以导入任何日历应用
 - 安装包里**不含任何人的姓名或日期**：仓库里的 APK 是通用版本，打开是空列表，数据只在你手机上添加
 - 桌面小部件只读取本机数据，不会联网，也不会把内容写进任何安装包或仓库
-- Android 安装包**不申请任何网络权限**（只剩前台服务两项，用于壳自身的生命周期），也没有短信、通讯录、存储、定位、无障碍权限
+- Android 安装包只申请 **1 项权限**：`POST_NOTIFICATIONS`（小部件刷新失败时提示）
+  - **没有 `INTERNET`**，App 不联网
+  - 没有短信、通讯录、存储、定位、摄像头、无障碍权限
 - 杀毒/安全中心可能把它标成「风险应用」，原因是自签名 + 非应用商店渠道（启发式标签如 `Android.Virus.Gray.*`），并非真的扫到恶意代码；介意的话在安全中心里「加入白名单」即可
+
+## 已知问题
+
+### v2.8 安装包串进了别的 App（v2.9 已修）
+
+旧的 `release/shiguang-2.8.apk` 有两个问题：
+
+1. 入口 Activity 实际是 `com.dsh.openwrtstatus.MainActivity`，包内混入了
+   另一个项目（校园网/路由器自动登录）的代码——内含 `http://192.168.1.1`、
+   `sh /etc/cudy-campus.sh status` 这类 shell 调用，以及 `getAuth` / `saveAuth`
+   等凭证读写方法。装完点开图标进的是那个 App，不是拾光。
+2. 这个 APK **没有签名块**（`apksigner` 报 `Missing META-INF/MANIFEST.MF`），
+   实际上根本装不上。
+
+v2.9 重做了壳：干净的 `WebView` + 保留原有的桌面小部件，
+包内 15 个类全部属于 `com.dsh.shiguang.apps`，没有任何无关代码。
+详见 [android/README.md](android/README.md)。
+
+### 农历数据表曾经有 4 年错误（已修）
+
+`src/lunarInfo.js` 旧表在 1933 / 1996 / 2033 / 2060 四年与实际历法不符，
+其中 **2033 年漏了整个闰十一月**（2033 年实际是闰十一月）。已在 v2.9 修正，
+现有数据由 `lunar-javascript` 逐月反推并与 `lunardate` 交叉校验，201 年全部通过。
 
 ## 许可
 

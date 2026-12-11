@@ -333,6 +333,8 @@ body.t-float .toast{bottom:calc(112px + env(safe-area-inset-bottom));}
 
 /* ============ 农历内核（1900-2100） ============ */
 const LUNAR_INFO=[/*__LUNAR_INFO__*/];
+/* 版本号由 build.mjs 从 package.json / git tag 注入，避免界面上写着 1.0 而实际已是 2.8 */
+const APP_VER='__APP_VERSION__';
 const LTERM=[/*__LTERM__*/];
 const N1=['零','一','二','三','四','五','六','七','八','九','十'];
 const N2=['初','十','廿','卅'];
@@ -371,12 +373,18 @@ function getTerm(y,n){
 
 function solar2lunar(y,m,d){
   if(y<1900||y>2100)return null;
+  if(!(m>=1&&m<=12)||!(d>=1&&d<=solarMonthDays(y,m)))return null;
   const base=Date.UTC(1900,0,31);
   let offset=Math.round((Date.UTC(y,m-1,d)-base)/86400000);
+  // 1900-01-01 ~ 1900-01-30 在表格起点之前，换算不出来。
+  // 旧实现会一路减到 i=1899，再去读 LUNAR_INFO[-1] 得到 undefined，
+  // 最后返回 lMonth:0 / lDay:-29 这种脏数据（"undefined月NaN"），必须挡住。
+  if(offset<0)return null;
   let i,temp=0;
-  for(i=1900;i<2101&&offset>0;i++){temp=lYearDays(i);offset-=temp;}
+  for(i=1900;i<2100&&offset>0;i++){temp=lYearDays(i);offset-=temp;}
   if(offset<0){offset+=temp;i--;}
   const ly=i;
+  if(ly<1900||ly>2100)return null;
   const lp=leapMonth(ly);
   let isLeap=false;
   for(i=1;i<13&&offset>0;i++){
@@ -390,6 +398,7 @@ function solar2lunar(y,m,d){
   }
   if(offset<0){offset+=temp;--i;}
   const lm=i,ld=offset+1;
+  if(!(lm>=1&&lm<=12)||!(ld>=1&&ld<=30))return null;
   return {lYear:ly,lMonth:lm,lDay:ld,isLeap:isLeap,
     monthCn:(isLeap?'闰':'')+CN_M[lm-1]+'月',dayCn:cnDay(ld),
     text:(isLeap?'闰':'')+CN_M[lm-1]+'月'+cnDay(ld)};
@@ -421,6 +430,14 @@ function fmtMD(d){return (d.getMonth()+1)+'月'+d.getDate()+'日';}
 function fmtYMD(d){return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日';}
 function pad2(n){return n<10?'0'+n:''+n;}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+/* 图标字段只允许「字符类的字形」：emoji、变体选择符、零宽连接符、区域指示符、肤色修饰符。
+   其余字符（< > " ' / = 之类）一律丢掉，避免有人把 <img onerror> 塞进图标里再拼进 innerHTML。 */
+const EMOJI_RE=/[\u{1F000}-\u{1FAFF}\u{2190}-\u{27BF}\u{2B00}-\u{2BFF}\u{2600}-\u{27FF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{3030}\u{303D}\u{00A9}\u{00AE}\u{2122}]/gu;
+function safeEmoji(v,fallback){
+  const s=String(v==null?'':v);
+  const kept=(s.match(EMOJI_RE)||[]).join('').slice(0,8);
+  return kept||(fallback||'📌');
+}
 function lunarOfDate(d){const l=solar2lunar(d.getFullYear(),d.getMonth()+1,d.getDate());return l?'农历'+l.text:'';}
 
 /* ============ 内置节日 ============ */
@@ -450,7 +467,16 @@ const BUILTIN=[
 ];
 
 function occSolarYear(ev,Y){
-  if(ev.type==='solar')return ev.d<=solarMonthDays(Y,ev.m)?atMidnight(Y,ev.m,ev.d):null;
+  if(ev.type==='solar'){
+    const max=solarMonthDays(Y,ev.m);
+    if(ev.d>max){
+      // 2 月 29 日出生的人，在平年落到 2 月 28 日过生日。
+      // 旧实现直接返回 null，结果整条记录在平年里凭空消失（每 4 年丢 3 次）。
+      if(ev.m===2&&ev.d===29)return atMidnight(Y,2,max);
+      return null;
+    }
+    return atMidnight(Y,ev.m,ev.d);
+  }
   if(ev.type==='weekday'){
     const first=new Date(Y,ev.m-1,1).getDay();
     const day=1+((ev.wd-first+7)%7)+7*(ev.week-1);
@@ -512,7 +538,75 @@ let INAPP=false;
 let DB={v:1,people:[],customs:[],settings:{lead:7,off:[],theme:{blur:1,float:1,glass:1,swipe:1}}};
 let storageOK=true;
 
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function uid(){
+  // 旧实现 Date.now()+4 位随机，同一毫秒内批量导入 2 万条会撞 7 次。
+  // 加个自增计数器，保证同一会话内绝不重复；跨会话再由随机段兜底。
+  uid._n=(uid._n||0)+1;
+  return Date.now().toString(36)+uid._n.toString(36)+Math.random().toString(36).slice(2,6);
+}
+
+/* ---------- 数据校验：本机 localStorage 和导入的备份都当作不可信输入 ---------- */
+function clampLead(v){
+  const n=Number(v);
+  if(!isFinite(n))return 7;
+  return Math.min(365,Math.max(0,Math.round(n)));
+}
+function sanitizeOff(v){
+  if(!Array.isArray(v))return [];
+  const ids={};
+  BUILTIN.forEach(function(b){ids[b.id]=1;});
+  const out=[];
+  v.forEach(function(x){
+    if(typeof x==='string'&&ids[x]&&out.indexOf(x)<0)out.push(x);
+  });
+  return out;
+}
+function normType(t){
+  t=String(t||'solar');
+  return (t==='lunar'||t==='eve'||t==='weekday'||t==='term')?t:'solar';
+}
+function cleanRecord(o,kind){
+  if(!o||typeof o!=='object'||Array.isArray(o))return null;
+  const name=String(o.name==null?'':o.name).trim().slice(0,60);
+  if(!name)return null;
+  const type=normType(o.type);
+  const m=Math.round(Number(o.m));
+  const d=Math.round(Number(o.d));
+  if(!(m>=1&&m<=12))return null;
+  if(!(d>=1&&d<=31))return null;
+  const yv=Number(o.y);
+  const y=(isFinite(yv)&&yv>=1900&&yv<=2100)?Math.round(yv):null;
+  const rec={id:(typeof o.id==='string'&&o.id)?o.id:uid(),name:name,type:type,m:m,d:d,
+    leap:type==='lunar'?!!o.leap:false};
+  if(kind==='person'){
+    rec.rel=String(o.rel==null?'':o.rel).trim().slice(0,20);
+    rec.y=y;
+    rec.note=String(o.note==null?'':o.note).trim().slice(0,120);
+  }else{
+    rec.emoji=safeEmoji(o.emoji,'📌');
+  }
+  return rec;
+}
+function sanitizePeople(arr){
+  if(!Array.isArray(arr))return [];
+  const out=[],seen={};
+  arr.forEach(function(o){
+    const r=cleanRecord(o,'person');
+    if(!r||seen[r.id])return;
+    seen[r.id]=1;out.push(r);
+  });
+  return out.slice(0,5000);
+}
+function sanitizeCustoms(arr){
+  if(!Array.isArray(arr))return [];
+  const out=[],seen={};
+  arr.forEach(function(o){
+    const r=cleanRecord(o,'fest');
+    if(!r||seen[r.id])return;
+    seen[r.id]=1;out.push(r);
+  });
+  return out.slice(0,2000);
+}
 
 function loadDB(){
   let raw=null;
@@ -521,12 +615,11 @@ function loadDB(){
     try{
       const d=JSON.parse(raw);
       if(d&&typeof d==='object'){
-        DB={v:1,people:Array.isArray(d.people)?d.people:[],customs:Array.isArray(d.customs)?d.customs:[],
+        DB={v:1,people:sanitizePeople(d.people),customs:sanitizeCustoms(d.customs),
             settings:{lead:7,off:[],theme:{blur:1,float:1,glass:1,swipe:1}}};
         if(d.settings){
-          if(typeof d.settings.lead==='number')DB.settings.lead=d.settings.lead;
-          if(Array.isArray(d.settings.off))DB.settings.off=d.settings.off;
-          if(d.settings.theme&&typeof d.settings.theme==='object')DB.settings.theme=Object.assign({},DB.settings.theme,d.settings.theme);
+          DB.settings.lead=clampLead(d.settings.lead);
+          DB.settings.off=sanitizeOff(d.settings.off);
         }
       }
     }catch(e){}
@@ -559,7 +652,6 @@ function syncWidget(){
 }
 
 /* ============ 外观（固定一套，不给开关） ============ */
-function themeVal(k){return k==='swipe'?0:1;}
 function applyTheme(){const b=document.body;if(!b||!b.classList)return;
   b.classList.add('t-blur','t-float','t-glass');b.classList.remove('t-swipe');}
 
@@ -637,7 +729,7 @@ function avatarHtml(e){
     const n=(e.name||'?').slice(0,1);
     return '<div class="av" style="background:'+avColor(e.name)+'">'+esc(n)+'</div>';
   }
-  return '<div class="av em">'+e.emoji+'</div>';
+  return '<div class="av em">'+safeEmoji(e.emoji)+'</div>';
 }
 
 function itemHtml(e,lead){
@@ -755,7 +847,7 @@ function renderFest(){
       const e=evs.filter(function(x){return x.key==='c:'+c.id;})[0];
       const n=e?dayDiff(todayDate(),e.next):null;
       h+='<div class="item" data-act="edit-fest" data-id="'+c.id+'">'+
-        '<div class="av em">'+(c.emoji||'📌')+'</div>'+
+        '<div class="av em">'+safeEmoji(c.emoji)+'</div>'+
         '<div class="it-m"><div class="it-t">'+esc(c.name)+'</div>'+
         '<div class="it-s">'+esc((c.type||'solar')==='lunar'?'农历'+lunarText(c.m,c.d,!!c.leap):'公历 '+c.m+'月'+c.d+'日')+'</div></div>'+
         '<div class="it-r"><b>'+esc(e?leftText(n):'—')+'</b><i>'+esc(e?fmtMD(e.next):'')+'</i></div></div>';
@@ -780,7 +872,7 @@ function renderSet(){
       BUILTIN.map(function(x){
         const on=off.indexOf(x.id)<0;
         return '<button class="chip'+(on?' on':'')+'" data-act="toggle-fest" data-id="'+x.id+'">'+
-          x.emoji+' '+esc(x.name)+'</button>';
+          safeEmoji(x.emoji)+' '+esc(x.name)+'</button>';
       }).join('')+'</div></div>';
   h+='<div class="sect"><h2>数据</h2></div><div class="card">'+
       '<div class="kv"><span>生日</span><b>'+DB.people.length+' 位</b></div>'+
@@ -797,7 +889,7 @@ function renderSet(){
       '<div class="hint">农历节日按真实公历日期逐年写入，不会错位。</div></div>';
   h+='<div class="sect"><h2>关于</h2></div><div class="card">'+
       '<div class="kv"><span>应用名</span><b>拾光</b></div>'+
-      '<div class="kv"><span>版本</span><b>1.0</b></div>'+
+      '<div class="kv"><span>版本</span><b>'+esc(APP_VER)+'</b></div>'+
       '<div class="kv"><span>农历支持</span><b>1900–2100</b></div>'+
       '<div class="hint">数据只存在这台手机里，不上传。清理 App 数据会丢，记得偶尔「导出备份」。</div></div>';
   $('#pgSet').innerHTML=h;
@@ -990,7 +1082,7 @@ function readFestForm(id){
   const m=Number($('#gMonth').value);
   const d=Number($('#gDay').value);
   if(type==='solar'&&d>solarMonthDays(2000,m)){toast('公历 '+m+' 月没有 '+d+' 日');return null;}
-  return {id:id||uid(),name:name,emoji:(($('#gEmoji').value||'📌').trim())||'📌',
+  return {id:id||uid(),name:name,emoji:safeEmoji($('#gEmoji').value,'📌'),
     type:type,m:m,d:d,leap:type==='lunar'&&$('#gLeap')&&$('#gLeap').classList.contains('on')};
 }
 
@@ -1110,6 +1202,15 @@ function previewImport(list){
 /* ============ 日历导出 ============ */
 function pad2s(n){return n<10?'0'+n:''+n;}
 function icsDateStr(d){return d.getFullYear()+pad2s(d.getMonth()+1)+pad2s(d.getDate());}
+/* RFC 5545 3.3.11 TEXT 转义：反斜杠、分号、逗号，换行统一成 \n 字面量。
+   不转义的话，名字里带 \r\n 就能凭空造出 VEVENT，把日历塞满假事件。 */
+function icsEsc(s){
+  return String(s==null?'':s)
+    .replace(/\\/g,'\\\\')
+    .replace(/;/g,'\\;')
+    .replace(/,/g,'\\,')
+    .replace(/\r\n|\r|\n/g,'\\n');
+}
 function foldLine(line){
   const out=[];let cur='',len=0;
   for(const ch of line){
@@ -1157,7 +1258,7 @@ function buildICS(){
         if(a)desc+=(desc?' · ':'')+a;
         if(ll){const lt='农历'+ll.text;if(desc.indexOf(lt)<0)desc+=(desc?' · ':'')+lt;}
       }else{
-        title=e.emoji+' '+e.name;
+        title=safeEmoji(e.emoji)+' '+e.name;
         desc=((e.type==='lunar'||e.type==='eve')?'农历节日':'节日')+(ll?' · 农历'+ll.text:'');
       }
       lines.push('BEGIN:VEVENT');
@@ -1165,9 +1266,9 @@ function buildICS(){
       lines.push('DTSTAMP:'+dtst);
       lines.push('DTSTART;VALUE=DATE:'+icsDateStr(d));
       lines.push('DTEND;VALUE=DATE:'+icsDateStr(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)));
-      lines.push('SUMMARY:'+title);
-      lines.push('DESCRIPTION:'+desc);
-      lines.push('BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:'+title,'END:VALARM');
+      lines.push('SUMMARY:'+icsEsc(title));
+      lines.push('DESCRIPTION:'+icsEsc(desc));
+      lines.push('BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(title),'END:VALARM');
       lines.push('END:VEVENT');
     });
   }
@@ -1303,16 +1404,21 @@ document.addEventListener('click',function(ev){
   if(act==='do-import'||act==='do-import-merge'){
     let d=null;
     try{d=JSON.parse($('#impJson').value);}catch(e){toast('格式不对，检查一下');return;}
-    if(!d||!Array.isArray(d.people)){toast('没找到生日数据');return;}
+    if(!d||typeof d!=='object'||!Array.isArray(d.people)){toast('没找到生日数据');return;}
+    const cleanP=sanitizePeople(d.people);
+    const cleanC=sanitizeCustoms(d.customs);
+    if(!cleanP.length&&!cleanC.length){toast('备份里没有可导入的记录');return;}
     if(act==='do-import'){
-      DB={v:1,people:d.people||[],customs:Array.isArray(d.customs)?d.customs:[],
-        settings:{lead:(d.settings&&d.settings.lead)||7,off:(d.settings&&d.settings.off)||[]}};
+      DB={v:1,people:cleanP,customs:cleanC,
+        settings:{lead:clampLead(d.settings&&d.settings.lead),off:sanitizeOff(d.settings&&d.settings.off),
+                  theme:{blur:1,float:1,glass:1,swipe:1}}};
     }else{
       const ids={};DB.people.forEach(function(p){ids[p.id]=1;});
-      (d.people||[]).forEach(function(p){if(!ids[p.id]){DB.people.push(p);ids[p.id]=1;}});
-      (d.customs||[]).forEach(function(c){if(!DB.customs.some(function(x){return x.id===c.id;}))DB.customs.push(c);});
+      cleanP.forEach(function(p){if(!ids[p.id]){DB.people.push(p);ids[p.id]=1;}});
+      cleanC.forEach(function(c){if(!DB.customs.some(function(x){return x.id===c.id;}))DB.customs.push(c);});
     }
-    saveDB();closeSheet();render();toast('导入完成');
+    saveDB();closeSheet();render();
+    toast('导入完成：'+cleanP.length+' 条生日、'+cleanC.length+' 个节日');
     return;
   }
   if(act==='import-text'){importTextSheet();return;}
@@ -1353,8 +1459,8 @@ document.addEventListener('click',function(ev){
   }
 });
 
-window.addEventListener('resize',function(){moveNavInd(tab);});
-setTimeout(function(){moveNavInd(tab);},60);
+window.addEventListener('resize',function(){moveNavInd(CUR_TAB);});
+setTimeout(function(){moveNavInd(CUR_TAB);},60);
 document.querySelectorAll('#nav .nb').forEach(function(b){
   b.addEventListener('click',function(){
     showTab(b.getAttribute('data-tab'));
@@ -1368,34 +1474,6 @@ document.addEventListener('click',function(){
     if(a&&a.tagName==='BUTTON'&&a.blur)a.blur();
   }catch(e){}
 },true);
-(function(){
-  const m=document.querySelector('main');if(!m)return;
-  let sx=0,sy=0,st=0,moving=false;
-  m.addEventListener('touchstart',function(e){
-    if(!themeVal('swipe'))return;
-    const sh=$('#sheet');if(sh&&sh.classList.contains('on'))return;
-    const t=e.target;
-    if(t&&t.closest&&t.closest('input,textarea,select'))return;
-    sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();moving=true;
-  },{passive:true});
-  m.addEventListener('touchmove',function(e){
-    if(!moving)return;
-    const t=e.touches[0];if(!t)return;
-    if(Math.abs(t.clientY-sy)>Math.abs(t.clientX-sx)*1.4)moving=false;
-  },{passive:true});
-  m.addEventListener('touchend',function(e){
-    if(!moving)return;moving=false;
-    const t=e.changedTouches[0];if(!t)return;
-    const dx=t.clientX-sx,dy=t.clientY-sy;
-    if(Date.now()-st>700)return;
-    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6)return;
-    const ord2=['home','birth','fest','set'];
-    let i=ord2.indexOf(CUR_TAB);
-    i+=(dx<0?1:-1);
-    if(i<0||i>=ord2.length)return;
-    showTab(ord2[i]);
-  },{passive:true});
-})();
 }
 
 /* ============ 启动 ============ */
@@ -1418,7 +1496,11 @@ if(typeof globalThis!=='undefined'){
     buildEvents:buildEvents,candidatesOf:candidatesOf,occurrencesInYear:occurrencesInYear,nextDateOf:nextDateOf,
     buildICS:buildICS,getDB:function(){return DB;},setDB:function(d){DB=d;},
     todayDate:todayDate,dayDiff:dayDiff,lunarText:lunarText,
-    renderHome:renderHome,render:render,storageOK:function(){return storageOK;}};
+    renderHome:renderHome,render:render,storageOK:function(){return storageOK;},
+    /* 校验/清洗相关，供 test/run.mjs 直接验证 */
+    uid:uid,sanitizePeople:sanitizePeople,sanitizeCustoms:sanitizeCustoms,
+    sanitizeOff:sanitizeOff,clampLead:clampLead,safeEmoji:safeEmoji,icsEsc:icsEsc,
+    loadDB:function(){loadDB();return DB;},saveDB:saveDB};
 }
 })();
 </script>

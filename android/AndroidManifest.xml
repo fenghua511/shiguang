@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.dsh.shiguang.apps"
+    android:versionCode="29"
+    android:versionName="2.9">
+
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
+
+    <!--
+      只保留桌面小部件刷新所需的权限。
+      没有 INTERNET / ACCESS_NETWORK_STATE —— 这个 App 不联网。
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize|fontScale"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 桌面小部件：生日卡片 -->
+        <receiver
+            android:name=".DdWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dd_widget_info" />
+        </receiver>
+
+        <!-- 桌面小部件：节日卡片 -->
+        <receiver
+            android:name=".DdFestivalWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dd_widget_info" />
+        </receiver>
+
+        <!-- 页面写数据后通知小部件刷新；authority 与包名保持一致 -->
+        <provider
+            android:name=".DdSyncProvider"
+            android:authorities="com.dsh.shiguang.apps.DdSync"
+            android:exported="false" />
+
+    </application>
+
+</manifest>
