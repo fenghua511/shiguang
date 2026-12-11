@@ -75,35 +75,27 @@ Android 版带 **两种** 2×2 卡片，在桌面添加时自由选择：
 - 导出到系统日历的 `.ics` 可以导入任何日历应用
 - 安装包里**不含任何人的姓名或日期**：仓库里的 APK 是通用版本，打开是空列表，数据只在你手机上添加
 - 桌面小部件只读取本机数据，不会联网，也不会把内容写进任何安装包或仓库
-- Android 安装包申请 **5 项权限**：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`、`POST_NOTIFICATIONS`、`INTERNET`、`ACCESS_NETWORK_STATE`
-  - 前两项用于桌面小部件的后台刷新，`POST_NOTIFICATIONS` 用于刷新失败提示
-  - **`INTERNET` / `ACCESS_NETWORK_STATE` 目前没有任何代码使用**，是历史遗留的声明，见下方「已知问题」
+- Android 安装包只申请 **1 项权限**：`POST_NOTIFICATIONS`（小部件刷新失败时提示）
+  - **没有 `INTERNET`**，App 不联网
   - 没有短信、通讯录、存储、定位、摄像头、无障碍权限
 - 杀毒/安全中心可能把它标成「风险应用」，原因是自签名 + 非应用商店渠道（启发式标签如 `Android.Virus.Gray.*`），并非真的扫到恶意代码；介意的话在安全中心里「加入白名单」即可
 
 ## 已知问题
 
-### 发布的 v2.8 安装包串进了别的 App 的代码
+### v2.8 安装包串进了别的 App（v2.9 已修）
 
-`release/shiguang-2.8.apk` 的入口 Activity 实际是 `com.dsh.openwrtstatus.MainActivity`，
-不是拾光的界面。解包可见包内同时打包了两套代码：
+旧的 `release/shiguang-2.8.apk` 有两个问题：
 
-| 包名 | 内容 | 与拾光的关系 |
-| --- | --- | --- |
-| `com.dsh.shiguang.apps` | `DdWidget`、`DdFestivalWidget`、`DdSyncProvider` | 拾光的桌面小部件 |
-| `com.dsh.openwrtstatus` | `MainActivity`、`RateService`、`WebActivity` | **无关项目**（校园网/路由器自动登录工具） |
+1. 入口 Activity 实际是 `com.dsh.openwrtstatus.MainActivity`，包内混入了
+   另一个项目（校园网/路由器自动登录）的代码——内含 `http://192.168.1.1`、
+   `sh /etc/cudy-campus.sh status` 这类 shell 调用，以及 `getAuth` / `saveAuth`
+   等凭证读写方法。装完点开图标进的是那个 App，不是拾光。
+2. 这个 APK **没有签名块**（`apksigner` 报 `Missing META-INF/MANIFEST.MF`），
+   实际上根本装不上。
 
-`openwrtstatus` 部分包含：`http://192.168.1.1` 等内网地址、`sh /etc/cudy-campus.sh status`
-这类 shell 调用、以及 `getAuth` / `saveAuth` / `password` 等凭证读写方法。
-
-后果：
-
-- 安装后点开图标进入的是另一个 App 的界面，不是拾光
-- 那个无关模块会申请联网（`INTERNET`）并保存网络凭证
-- README 原先「不申请任何网络权限」的说法与实际包不符
-
-**处理方式**：当前仓库里的 APK 只作为历史归档保留，不再推荐下载。
-需要装 App 请按下方「打包成 Android App」自行构建，或等下一个干净版本。
+v2.9 重做了壳：干净的 `WebView` + 保留原有的桌面小部件，
+包内 15 个类全部属于 `com.dsh.shiguang.apps`，没有任何无关代码。
+详见 [android/README.md](android/README.md)。
 
 ### 农历数据表曾经有 4 年错误（已修）
 
