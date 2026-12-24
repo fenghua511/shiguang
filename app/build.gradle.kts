@@ -16,8 +16,8 @@ fun cfg(key: String, env: String, defaultValue: String = ""): String =
         ?: localProps.getProperty(key)?.takeIf { it.isNotBlank() }
         ?: defaultValue
 
-val versionNameStr = cfg("app.versionName", "APP_VERSION_NAME", "3.0")
-val versionCodeInt = cfg("app.versionCode", "APP_VERSION_CODE", "30000").toInt()
+val versionNameStr = cfg("app.versionName", "APP_VERSION_NAME", "3.1.1")
+val versionCodeInt = cfg("app.versionCode", "APP_VERSION_CODE", "30002").toInt()
 
 val keystoreFile = File(cfg("keystore.path", "KEYSTORE", File(System.getProperty("user.home"), "keystore/shiguang-release.jks").absolutePath))
 val keystorePass = cfg("keystore.password", "KS_PASS")

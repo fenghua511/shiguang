@@ -105,7 +105,14 @@ fun occSolarYear(type: String, m: Int, d: Int, week: Int, wd: Int, n: Int, year:
 }
 
 fun occLunarYear(type: String, m: Int, d: Int, leap: Boolean, lunarYear: Int): DateInfo? = when (type) {
-    "lunar" -> lunar2solar(lunarYear, m, d, leap)?.let { DateInfo(it.y, it.m, it.d) }
+    "lunar" -> {
+        // 小月只有 29 天、没有三十时，落到当月最后一天（廿九）过，与公历 2月29日 平年落 2月28日 同理。
+        // 避免连续几年没有三十时，candidatesOf 窗口内只剩过去日期而误把今年已过生日当成下一次。
+        val isL = leap && leapMonth(lunarYear) == m
+        val md = if (isL) leapDays(lunarYear) else monthDays(lunarYear, m)
+        val dd = if (md in 1 until d) md else d
+        lunar2solar(lunarYear, m, dd, leap)?.let { DateInfo(it.y, it.m, it.d) }
+    }
     "eve" -> lunar2solar(lunarYear, 1, 1, false)?.let { DateInfo(it.y, it.m, it.d).plusDays(-1) }
     else -> null
 }
@@ -147,7 +154,15 @@ fun nextDateOf(
     week: Int = 0, wd: Int = 0, n: Int = 0, today: DateInfo = todayDate()
 ): DateInfo? {
     val c = candidatesOf(type, m, d, leap, week, wd, n, today)
-    return c.firstOrNull { it >= today } ?: c.lastOrNull()
+    // 只返回今天或未来的日期；越界找不到未来日期时返回 null（由 buildEvents 跳过），绝不拿过去日期凑数。
+    return c.firstOrNull { it >= today }
+}
+
+/** 该事件是否为「农历三十遇小月（29天），落到当月廿九过」的情况。 */
+fun isLunarMonthEndFallback(ev: CalEvent): Boolean {
+    if (ev.type != "lunar" || ev.d != 30) return false
+    val l = solar2lunar(ev.next.year, ev.next.month, ev.next.day) ?: return false
+    return !l.isLeap && l.lMonth == ev.m && l.lDay == 29
 }
 
 fun buildEvents(db: ShiguangDb, today: DateInfo = todayDate()): List<CalEvent> {

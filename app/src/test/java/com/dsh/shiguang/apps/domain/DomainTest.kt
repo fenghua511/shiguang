@@ -308,4 +308,45 @@ class DomainTest {
         assertEquals(1980, db.people[0].y)
         assertTrue(db.people[0].leap)
     }
+
+    @Test
+    fun lunar30SmallMonthFallsBackToMonthEndAndNeverPast() {
+        val today = DateInfo(2026, 12, 24)
+        // 2027、2028 年农历六月都只有 29 天，没有六月三十
+        assertEquals(29, monthDays(2027, 6))
+        assertEquals(29, monthDays(2028, 6))
+        assertNull(lunar2solar(2027, 6, 30, false))
+
+        // 小月落到当月廿九：2027 年六月廿九 = 公历 2027-08-01（周日）
+        assertEquals(DateInfo(2027, 8, 1), occLunarYear("lunar", 6, 30, false, 2027))
+        assertEquals(DateInfo(2028, 8, 19), occLunarYear("lunar", 6, 30, false, 2028))
+        // 大月仍是三十：2029 年六月三十 = 公历 2029-08-09
+        assertEquals(DateInfo(2029, 8, 9), occLunarYear("lunar", 6, 30, false, 2029))
+
+        val p = Person("dj", "大伯", "lunar", 6, 30, leap = false, rel = "大伯", y = 1970)
+        val db = ShiguangDb(people = listOf(p), settings = AppSettings(lead = 7, off = BUILTIN_IDS.toList()))
+        val ev = buildEvents(db, today).first { it.kind == "birth" }
+        assertEquals(DateInfo(2027, 8, 1), ev.next)
+        assertEquals(220, dayDiff(today, ev.next))
+        assertEquals("将满 57 岁", ageText(ev, today))
+        assertTrue(isLunarMonthEndFallback(ev))
+
+        val ev2029 = buildEvents(db, DateInfo(2029, 1, 1)).first { it.kind == "birth" }
+        assertEquals(DateInfo(2029, 8, 9), ev2029.next)
+        assertFalse(isLunarMonthEndFallback(ev2029))
+
+        // 全盘扫描：任意农历月/日/闰月标记与任意起始日期，下一次日期都 >= 今天
+        val start = DateInfo(2025, 1, 1).epochDay
+        for (offset in 0L until 2200L step 7L) {
+            val t = DateInfo.fromEpochDay(start + offset)
+            for (m in 1..12) {
+                for (d in listOf(1, 15, 29, 30)) {
+                    for (lp in listOf(false, true)) {
+                        val nx = nextDateOf("lunar", m, d, lp, today = t)
+                        assertTrue("出现过去或空的下一次: m=$m d=$d lp=$lp today=$t -> $nx", nx != null && nx >= t)
+                    }
+                }
+            }
+        }
+    }
 }

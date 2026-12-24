@@ -536,7 +536,7 @@ const LUNAR_INFO=[
   0x0d520
 ];
 /* 版本号由 build.mjs 从 package.json / git tag 注入，避免界面上写着 1.0 而实际已是 2.8 */
-const APP_VER='2.9';
+const APP_VER='3.0';
 const LTERM=[
   "9778397bd097c36b0b6fc9274c91aa",
   "97b6b97bd19801ec9210c965cc920e",
@@ -894,7 +894,11 @@ function occSolarYear(ev,Y){
 }
 function occLunarYear(ev,LY){
   if(ev.type==='lunar'){
-    const s=lunar2solar(LY,ev.m,ev.d,!!ev.leap);
+    // 小月只有 29 天没有三十时，落到当月廿九（月末最后一天）过，与原生版一致
+    const lp=leapMonth(LY),isL=!!ev.leap&&lp===ev.m;
+    const md=isL?leapDays(LY):monthDays(LY,ev.m);
+    const dd=(md>0&&md<ev.d)?md:ev.d;
+    const s=lunar2solar(LY,ev.m,dd,!!ev.leap);
     return s?atMidnight(s.y,s.m,s.d):null;
   }
   if(ev.type==='eve'){
@@ -933,7 +937,7 @@ function nextDateOf(ev){
   const t=todayDate();
   const c=candidatesOf(ev);
   for(let i=0;i<c.length;i++){if(c[i]>=t)return c[i];}
-  return c.length?c[c.length-1]:null;
+  return null;
 }
 
 /* ============ 数据 ============ */

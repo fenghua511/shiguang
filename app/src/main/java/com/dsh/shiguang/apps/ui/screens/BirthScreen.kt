@@ -33,6 +33,7 @@ import com.dsh.shiguang.apps.domain.buildEvents
 import com.dsh.shiguang.apps.domain.countdownAfterText
 import com.dsh.shiguang.apps.domain.dayDiff
 import com.dsh.shiguang.apps.domain.fmtYMD
+import com.dsh.shiguang.apps.domain.isLunarMonthEndFallback
 import com.dsh.shiguang.apps.ui.Avatar
 import com.dsh.shiguang.apps.ui.DashedDivider
 import com.dsh.shiguang.apps.ui.HintText
@@ -127,8 +128,9 @@ fun BirthScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             if (ev != null) {
                                 val n = dayDiff(today, ev.next)
+                                val tip = if (isLunarMonthEndFallback(ev)) "（过廿九）" else ""
                                 Text(
-                                    "${fmtYMD(ev.next)} ${WEEK[ev.next.dayOfWeek]}",
+                                    "${fmtYMD(ev.next)} ${WEEK[ev.next.dayOfWeek]}$tip",
                                     fontSize = 13.sp,
                                     color = c.sub
                                 )
