@@ -8,3 +8,11 @@ node_modules/
 Thumbs.db
 
 # 发布用的安装包要入库（其余 apk 一律忽略）
+
+# Android / Gradle 原生工程
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/

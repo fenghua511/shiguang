@@ -1,107 +1,129 @@
-# 拾光 · 生日与节日
+# 拾光 · 生日与节日（原生 Kotlin 版）
 
-一个记录家人生日和节日的小工具，单文件网页应用，可直接在浏览器打开，也可以塞进 Android WebView 壳当成 App 用。
+记录家人生日和节日的纯本地小工具。**从 v3.0 起，Android App 已从「网页 + WebView + smali 壳」重构为原生 Kotlin + Jetpack Compose**，界面、农历内核、提醒辅助、备份/日历导出与桌面小组件全部保留并原生实现。
 
-没有服务器、没有账号、没有联网请求：所有数据存在本机 `localStorage` 里。
+- **包名 / 签名不变**：`com.dsh.shiguang.apps`，沿用原发布密钥签名，可直接覆盖安装 v2.9 升级，无需卸载。
+- **旧数据自动迁移**：首次启动原生版时，会在后台隐藏 WebView 中读取旧版 `localStorage["shiguang_v1"]`，清洗校验后一次性写入原生存储。22 位农历生日实测无损迁移；原生的覆盖/合并导入与旧版 JSON 备份格式完全互通。
+- **不联网**：没有 `INTERNET` 权限，没有服务器、没有账号，所有数据只存在这台手机里。
+- **在线网页版（旧版界面保留）**：<https://fenghua511.github.io/shiguang/dist/index.html> —— 由 GitHub Pages 托管仓库 `dist/index.html`，与原生 App 数据各自独立、备份文件互通。
 
-**在线试用**：<https://fenghua511.github.io/shiguang/dist/index.html> —— GitHub Pages 托管，数据同样只存在你自己的浏览器里。
+## 下载与安装（Android）
 
-**下载安装（Android）**：[Releases 页下载 `shiguang-2.9.apk`](https://github.com/fenghua511/shiguang/releases/latest)（49 KB，Android 5.0+）—— 手机浏览器打开即可下载安装。安装包是自签名的，第一次装需要在系统里允许「安装未知应用」，提示「未知开发者」时选择仍要安装。
+- **最新版下载（原生 v3.0）**：[从 Releases 下载 `shiguang-3.0.apk`](https://github.com/fenghua511/shiguang/releases/latest/download/shiguang-3.0.apk)（Android 5.0+，约 1.3 MB，versionCode `30000`），或打开 [Releases 页](https://github.com/fenghua511/shiguang/releases/latest)。
+- 仓库内签名安装包副本：`release/shiguang-3.0.apk`。
+- 安装包为自签名，第一次安装需在系统里允许「安装未知应用」。从 v2.9 覆盖安装时安装器会显示「签名一致」。
+- 仓库里的 APK 是通用空数据版本（内置 22 个常用节日，不含任何姓名或日期）；已安装用户升级时会自动保留并迁移自己的数据。
 
-## 功能
+## 功能一览
 
-- **生日**：支持公历和农历，农历生日自动换算成每年对应的公历日期
-- **节日**：内置春节、元宵、清明、端午、中秋、国庆等常用节日，也支持自定义
-- **倒计时**：首页显示最近的一个日子还有几天，列表按距离远近排序
-- **标红提醒**：可以设置提前多少天把日子标红
-- **导入系统日历**：一键生成 `.ics` 文件，导入手机日历后每年都会提醒（这是最可靠的到点提醒方式）
-- **深色 / 浅色**：跟随系统
-- **桌面小部件**：Android 版有两种卡片，一种只显示生日、一种只显示节日，可以各放一个（见下）
+- **今天**：最近一个生日/节日倒计时大卡（今天 / 明天 / N 天后、周岁提示）、接下来 14 个日子列表（按距离远近排序）、今日农历与节气提示。
+- **生日**：公历 / 农历（含闰月）生日、出生年份（可留空）、关系快捷标签与自定义、备注；自动换算每年公历日期、按下次生日排序、周岁/虚岁提示（将满 X 岁）；2 月 29 日出生平年自动落到 2 月 28 日；支持编辑、删除。
+- **节日**：内置 22 个常用节日（公历固定日、农历、除夕、二十四节气清明、母亲节/父亲节「第几个星期几」），支持自定义公历/农历节日（自定义图标、闰月、编辑、删除）。
+- **提醒辅助**：提前 0（不标红）/ 3 / 7 / 14 / 30 天标红；可在「显示哪些节日」里单独开关每个内置节日。
+- **写进手机日历（真正到点提醒）**：一键生成未来 10 年的 `.ics` 日历文件（含提前/当天提醒 VALARM、RFC 5545 转义与 75 字节折行、农历逐年按真实公历日期写入），原生版支持：
+  - **保存到文件**（系统文件保存器，任选位置）
+  - **分享日历文件**（微信 / 文件助手等）
+  - **用日历应用打开**（调起支持 `.ics` 的日历应用）
+  - **复制完整日历内容**
+- **数据备份与导入**：
+  - 导出备份：预览 JSON 文字、复制备份文字、保存为 `.json` 文件
+  - 导入备份：粘贴 JSON 文字（覆盖导入 / 只合并不覆盖）、从设备文件选择备份文件
+  - 清空全部数据（保留原版双重确认）
+- **从文字批量添加**：把家族群里的出生表整段粘贴，自动识别 `1990-05-12` / `1990年5月12日` / `5月12日` / `19900512`（无空格连写也能识别）/ 农历汉字（如「闰六月初八」「腊月廿三」），解析后先展示勾选预览，确认才写入。
+- **深色 / 浅色**：跟随系统自动切换，保留原版暖橙视觉（环境光晕、圆角白卡与纯 Canvas 柔和投影、不透明悬浮胶囊底栏；不用半透明填充叠加 elevation 阴影，避免部分机型透出灰边与底栏鬼影）。
+- **动效导航栏（与 com.dsh.openwrtstatus 同款手感）**：KernelSU FloatingBottomBar 风格胶囊导航——宽玻璃指示器按 `cubic-bezier(.22,1,.36,1)` 420ms 平滑滑动，图标+文字组按 `cubic-bezier(.34,1.56,.64,1)` 回弹缩放（选中 1.12×、按住 1.16×、拖拽悬停 1.18×），颜色 280ms 过渡；支持在底栏上**按住左右拖拽**切换标签（拖动时指示器放大 1.06× 跟手、跨格震动反馈、暖色径向光晕跟随、松手落点切换）或轻点切换；切标签时页面卡片按 `.page.on` 风格错峰淡入上移（间隔 40ms）。
+- **桌面小组件**：两种卡片「拾光 · 生日」「拾光 · 节日」，可各放一个、互不影响，支持桌面拉伸调整大小。
 
-## 文件结构
+## 工程结构
 
+```text
+settings.gradle.kts / build.gradle.kts / gradle.properties   Gradle 工程配置（AGP 8.7.3 + Kotlin 2.0.21 + Compose）
+gradlew / gradlew.bat / gradle/wrapper/                      Gradle Wrapper（8.11.1）
+app/build.gradle.kts                                       App 模块构建与签名配置
+app/src/main/AndroidManifest.xml                           清单（两个小组件、FileProvider、权限）
+app/src/main/java/com/dsh/shiguang/apps/
+  MainActivity.kt                                          Compose 入口、SAF 文件读写、分享与日历打开
+  domain/                                                  纯 Kotlin 领域层（无 Android 依赖，可单测）
+    Json.kt                                                自包含 JSON 解析/序列化（对齐 JS 类型语义）
+    LunarData.kt                                           1900–2100 农历/节气表（由旧表原样生成）
+    Lunar.kt                                               公农历互转、闰月、二十四节气、DateInfo 历法数学
+    Models.kt / Domain.kt                                  模型、事件计算、数据清洗、批量解析、ICS、备份导入
+  data/
+    ShiguangStore.kt                                       原生存储（SharedPreferences JSON + StateFlow）+ 快照读取
+    LegacyWebViewMigrator.kt                               首次启动从旧 WebView localStorage 迁移数据
+  ui/
+    MainViewModel.kt                                       数据状态、增删改查与 Toast 事件
+    ShiguangRoot.kt / Components.kt / Sheets.kt            主骨架、公共组件与全部底部弹层
+    screens/                                               今天、生日、节日、设置四个页面
+    theme/                                                 配色（深/浅色）与原 SVG 矢量图标
+  DdWidget.kt / DdFestivalWidget.kt / widget/              原生 Kotlin 桌面小组件与刷新调度
+app/src/test/.../DomainTest.kt                            JUnit 单元测试（农历往返、ICS 安全、清洗、解析、导入）
+.github/workflows/android.yml                              GitHub Actions 自动跑单元测试与编译
 ```
-src/app.html        主界面（HTML + CSS + JS 全在这一个文件里）
-src/lunarInfo.js    农历 1900-2100 的大小月 / 闰月数据表
-src/lTermInfo.js    二十四节气数据表
-build.mjs           把上面两张表注入 app.html，生成 dist/index.html
-dist/index.html     构建产物，可直接用浏览器打开
-```
 
-## 构建
+## 本地构建与测试
 
-需要 Node.js 18+：
+需要 JDK 17 与 Android SDK（API 34+）。
 
 ```bash
-node build.mjs
+# 跑 JVM 单元测试（无需手机、无需模拟器）
+./gradlew testDebugUnitTest
+
+# 打 Debug 包
+./gradlew assembleDebug
+
+# 打正式签名包（启用 R8 压缩）
+./gradlew assembleRelease
 ```
 
-跑测试：
+### 签名配置（密码不再写进仓库）
 
-```bash
-node test/run.mjs   # 纯逻辑：农历、事件、ICS、数据校验
-node test/dom.mjs   # 真实 DOM：启动、渲染、XSS、交互（需 jsdom）
+仓库的 `build.gradle.kts` 不硬编码密钥密码。本机签名通过不进 git 的 `local.properties`（或环境变量）提供：
+
+```properties
+# local.properties
+sdk.dir=/你的/Android/SDK路径
+keystore.path=/你的路径/shiguang-release.jks
+keystore.password=你的密码
+keystore.alias=shiguang
 ```
 
-构建完直接双击 `dist/index.html`，或者用手机浏览器打开即可（推荐 Chrome / Edge，WebView 也支持）。
+也可用环境变量 `KEYSTORE`、`KS_PASS`、`KS_ALIAS`，版本号可用 `APP_VERSION_NAME` / `APP_VERSION_CODE` 覆盖（默认读取 `app/build.gradle.kts` 中的 `3.0` / `30000`）。若未配置密钥文件，Release 任务会产出未签名包而不是报错，方便他人 fork 构建。
 
-## 桌面小组件
+产物输出在 `app/build/outputs/apk/release/app-release.apk`。
 
-Android 版带 **两种** 2×2 卡片，在桌面添加时自由选择：
+> 在无 x86 模拟层的 ARM64 手机（如本机 Ubuntu proot）上构建时：Google Maven 与 `/opt/android-sdk` 自带的 `aapt2` / `zipalign` 是 x86_64 二进制，需换用系统 `android-sdk-build-tools` 的 ARM64 版（`android.aapt2FromMavenOverride` 与含 ARM64 `zipalign` 的 build-tools 目录）。
 
-- **拾光 · 生日**：只显示最近的一个生日和倒计时
-- **拾光 · 节日**：只显示最近的一个节日和倒计时
+## 桌面小组件（Kotlin 原生重写）
 
-两个卡片可以同时放在桌面上，互不影响。
-
-- 数据来源：App 里添加的生日和节日，打开或保存后自动同步到**本机**，不联网
-- 没有数据时显示「打开拾光添加生日」；安装包里**不含任何姓名或日期**
-- 刷新：两种卡片一起刷新，在 App 里改完生日/节日，回到桌面就已经是新的（同一进程内监听，按下保存即刷新）；App 没打开时每 5 分钟左右兜底刷新一次，每天 0 点整准时翻页；安装、开机、改尺寸后也会立刻刷新
-
-## 打包成 Android App
-
-本项目的界面就是一个 `assets/index.html`。最省事的做法：
-
-1. 新建一个 Android 工程，放一个 `WebView` 的 `MainActivity`；
-2. 把 `dist/index.html` 拷到 `app/src/main/assets/index.html`；
-3. `webView.loadUrl("file:///android_asset/index.html");` 打开，开启 `setJavaScriptEnabled(true)` 和 `setDomStorageEnabled(true)`。
-
-注意 `setDomStorageEnabled(true)` 必须打开，否则 `localStorage` 不工作、数据存不住。
+- 保留原类名 `.DdWidget`（生日）与 `.DdFestivalWidget`（节日），从 v2.9 覆盖升级后，桌面上**已经放好**的组件无需重新添加即可继续使用。
+- 数据直接读取原生数据仓库快照，不再经过「`dday.txt` + `SharedPreferences("oa")` + ContentProvider 监听」多套文件同步，从结构上消除了旧版「三处文件名对不上导致卡片空白 / 清空了还显示旧数据」的故障。
+- 刷新时机：App 内任何数据修改立即刷新；每小时系统兜底刷新（`updatePeriodMillis`）；每天 0 点闹钟刷新（优先 `setExactAndAllowWhileIdle`，系统不允许精确闹钟时自动退回免权限 `setWindow`，不申请精确闹钟权限）；系统日期 / 时间 / 时区变化时立即刷新；点卡片打开 App。
 
 ## 数据与隐私
 
-- 所有生日、节日都存在本机，不上传任何地方
-- 卸载 App 会一起清掉数据，建议定期用「设置 → 导出」备份
-- 导出到系统日历的 `.ics` 可以导入任何日历应用
-- 安装包里**不含任何人的姓名或日期**：仓库里的 APK 是通用版本，打开是空列表，数据只在你手机上添加
-- 桌面小部件只读取本机数据，不会联网，也不会把内容写进任何安装包或仓库
-- Android 安装包只申请 **1 项权限**：`POST_NOTIFICATIONS`（小部件刷新失败时提示）
-  - **没有 `INTERNET`**，App 不联网
-  - 没有短信、通讯录、存储、定位、摄像头、无障碍权限
-- 杀毒/安全中心可能把它标成「风险应用」，原因是自签名 + 非应用商店渠道（启发式标签如 `Android.Virus.Gray.*`），并非真的扫到恶意代码；介意的话在安全中心里「加入白名单」即可
+- 所有数据只存在本机原生存储（`SharedPreferences("shiguang_native_store")`），JSON 结构与旧版备份一致（字段 `v / people / customs / settings.lead / settings.off`）。
+- 卸载 App 或清除应用数据会删除本机数据，建议定期用「设置 → 导出备份 → 保存成文件」备份。
+- 权限说明：
+  - `POST_NOTIFICATIONS`：通知权限声明（非联网权限，Android 13+ 需运行时授权）。
+  - `com.dsh.shiguang.apps.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`：AndroidX Core 自动声明的**自签名内部权限**，仅用于防止外部应用伪造发给本 App 的动态广播，其他应用无法持有，不涉及任何隐私或网络能力。
+  - **没有 `INTERNET`**、没有通讯录 / 短信 / 存储 / 定位 / 摄像头 / 无障碍权限。
+- 杀毒/安全中心可能因「自签名 + 非应用商店渠道」给出启发式提示（如 `Gray` 类标签），并非扫到恶意代码，可自行审计源码确认。
 
-## 已知问题
+## 旧版网页版（保留参考，原生版不再使用）
 
-### v2.8 安装包串进了别的 App（v2.9 已修）
+仓库仍保留 v2.9 的网页版源码与旧打包脚本，未做删除，便于对比和回退：
 
-旧的 `release/shiguang-2.8.apk` 有两个问题：
+- `src/app.html`、`src/lunarInfo.js`、`src/lTermInfo.js`：旧版单文件网页源码
+- `build.mjs` → `dist/index.html`：旧版网页构建脚本与产物（GitHub Pages 当前指向它）
+- `test/run.mjs`、`test/dom.mjs`：旧版 JS 测试（`node test/run.mjs`；DOM 测试需自行安装 `jsdom`）
+- `android/`：旧版 WebView 壳与 smali 小组件源码、手动打包脚本 `build-apk.sh`（**原生版不使用此目录打包**，新代码在 `app/`）
 
-1. 入口 Activity 实际是 `com.dsh.openwrtstatus.MainActivity`，包内混入了
-   另一个项目（校园网/路由器自动登录）的代码——内含 `http://192.168.1.1`、
-   `sh /etc/cudy-campus.sh status` 这类 shell 调用，以及 `getAuth` / `saveAuth`
-   等凭证读写方法。装完点开图标进的是那个 App，不是拾光。
-2. 这个 APK **没有签名块**（`apksigner` 报 `Missing META-INF/MANIFEST.MF`），
-   实际上根本装不上。
+## 历史问题记录
 
-v2.9 重做了壳：干净的 `WebView` + 保留原有的桌面小部件，
-包内 15 个类全部属于 `com.dsh.shiguang.apps`，没有任何无关代码。
-详见 [android/README.md](android/README.md)。
-
-### 农历数据表曾经有 4 年错误（已修）
-
-`src/lunarInfo.js` 旧表在 1933 / 1996 / 2033 / 2060 四年与实际历法不符，
-其中 **2033 年漏了整个闰十一月**（2033 年实际是闰十一月）。已在 v2.9 修正，
-现有数据由 `lunar-javascript` 逐月反推并与 `lunardate` 交叉校验，201 年全部通过。
+- **v2.8 安装包串入别的 App / 未签名（v2.9 已修）**：旧 `shiguang-2.8.apk` 混入 `openwrtstatus` 代码且无签名块；v2.9 重做干净壳并只保留 `com.dsh.shiguang.apps` 类。
+- **农历表 4 年错误（v2.9 已修，原生版沿用修正表）**：1933 / 1996 / 2033 / 2060 年数据修正（含 2033 闰十一月），201 年数据与 `lunar-javascript`、`lunardate` 交叉校验通过，原生 Kotlin 单元测试另做了 1901–2099 共 7164 次公农历往返校验。
+- **v2.9 小组件空白（604d464 已修，v3.0 原生重写根治）**：旧壳写入偏好名与小组件读取文件名不一致导致空白；v3.0 起小组件直接读取原生数据仓库，不再有多份副本同步问题。
 
 ## 许可
 
